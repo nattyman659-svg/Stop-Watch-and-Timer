@@ -182,3 +182,210 @@ resetBtn?.addEventListener("click", resetStopwatch);
 lapBtn?.addEventListener("click", recordLap);
 
 resetStopwatch();
+
+const timerHhinput = document.getElementById("timer-hh");
+const timerMminput = document.getElementById("timer-mm");
+const timerSsinput = document.getElementById("timer-ss");
+const timerDisplay = document.getElementById("timer-display");
+const timerStatus = document.getElementById("timer-status");
+const pauseBtn = document.getElementById("pauseStop-Btn");
+const startstopBtn = document.getElementById("startStop-Btn");
+const resetBtnTimer = document.getElementById("reset-Btn");
+const timerCircle = document.getElementById("timer-ring-progress");
+
+
+const DEFAULT_TIMER_MS = 5*60*1000; // 5 minutes in milliseconds
+const circleRadius = timerCircle ? parseFloat(timerCircle.getAttribute('r')) || 110 : 110;
+const circleCircumference = 2 * Math.PI * circleRadius;
+if (timerCircle) {
+  timerCircle.style.strokeDasharray = `${circleCircumference}`;
+  timerCircle.style.strokeDashoffset = 0;
+}
+
+
+let intialTimerDuration = DEFAULT_TIMER_MS;
+let timerRemainingTime = intialTimerDuration;
+let endTimestamp = 0;
+let timerIntervalId = null;
+let isTimerRunning = false;
+let isTimerPaused = false;
+
+function padTimer(num) {
+  return String(num).padStart(2, "0");
+}
+
+function clampInputField(inputEl, maxVal){
+ if (!inputEl) return 0;
+ if (inputEl.value === "") return 0;
+ let val = parseInt(inputEl.value, 10);
+ if (isNaN(val) || val < 0) val = 0;
+ if (val > maxVal) val = maxVal;
+ inputEl.value = padTimer(val);
+ return val;
+}
+function getInputDurationMs() {
+    const hours = clampInputField(timerHhinput, 99);
+    const minutes = clampInputField(timerMminput, 59);
+    const seconds = clampInputField(timerSsinput, 59);
+    return (hours * 3600 + minutes * 60 + seconds) * 1000;
+}
+
+function formatTimerDisplay(ms) {
+    const safeMs = Math.max(0, ms);
+    const totalCentiseconds = Math.floor(safeMs / 10);
+    const centiseconds = totalCentiseconds % 100;
+    const totalSeconds = Math.floor(totalCentiseconds / 100);
+    const seconds = totalSeconds % 60;
+    const totalMinutes = Math.floor(totalSeconds / 60);
+    const minutes = totalMinutes % 60;
+    const hours = Math.floor(totalMinutes / 60);
+    return `${padTimer(hours)}:${padTimer(minutes)}:${padTimer(seconds)}.${padTimer(centiseconds)}`;
+}
+
+function updateTimerCircle(currentRemaining, totalDuration) {
+    if (!timerCircle) return;
+    const ratio = totalDuration > 0 ?Math.max(0, Math.min(1, currentRemaining / totalDuration)) : 0;
+ const offset = circleCircumference * (1 - ratio);
+    timerCircle.style.strokeDashoffset = String(offset);
+}
+
+function setInputsDisabled(disabled) {
+    if (timerHhinput) timerHhinput.disabled = disabled;
+    if (timerMminput) timerMminput.disabled = disabled;
+    if (timerSsinput) timerSsinput.disabled = disabled;
+}
+
+function syncTimerButtons() {
+if (startstopBtn) {
+    startstopBtn.textContent = isTimerRunning ? "Stop" : "Start";
+  }
+  if (pauseBtn) {
+    pauseBtn.textContent = isTimerPaused ? "continue" : "Pause";
+    pauseBtn.disabled = !isTimerRunning && !isTimerPaused;
+  }
+}
+
+
+function renderTimer() {
+    if (isTimerRunning) {
+        remainingMs = Math.max(0, endTimestamp - performance.now());
+
+    }
+
+    if (timerDisplay){
+        timerDisplay.textContent = formatTimerDisplay(remainingMs);
+
+    }
+
+    updateTimerCircle(remainingMs, initialDurationMs);
+
+    if (isTimerRunning && remainingMs <= 0){
+
+        clearInterval(timerIntervalId);
+        timerIntervalId = null;
+        isTimerRunning = false;
+        isTimerPaused =false;
+        remainingMs = 0;
+        setInputsDisabled(false);
+        if (timerDisplay) timerDisplay.textContent = "00:00:00.00";
+        if (timerStatus) timerStatus.textContent ="Done";
+        updateTimerCircle(0, initialDurationMs);
+        syncTimerButtons();
+        setTimeout(() => {
+            alert("Time is Up!");
+        }, 10);
+    }
+}
+
+
+function startCountdown(){
+    if (isTimerRunning) return;
+
+    if (!isTimerPaused) {
+        const inputMs = getInputDurationMs();
+        initialDurationMs = inputMs > 0 ? inputMs : DEFAULT_TIMER_MS;
+        remainingMs = intialDurationMs;
+    
+    }
+
+    if (remainingMs <= 0) return;
+    isTimerRunning = true;
+    isTimerPaused = false;
+    endTimestamp = performance.now()+ remainingMs;
+    setInputsDisabled(true);
+        if(timerStatus) timerStatus.textContent = "Running";
+        syncTimerButtons();
+
+    clearInterval(timerIntervalId);
+    timerIntervalId = setInterval(renderTimer, 10);
+    renderTimer();
+}
+
+function stopCountdown() {
+  clearInterval(timerIntervalId);
+  timerIntervalId = null;
+  isTimerRunning = false;
+  isTimerPaused = false;
+  remainingMs = initialDurationMs;
+  setInputsDisabled(false);
+  if (timerStatus) timerStatus.textContent = "READY";
+  renderTimer();
+  syncTimerButtons();
+}
+
+function toggleTimerStartStop() {
+  if (isTimerRunning) {
+    stopCountdown();
+  } else {
+    startCountdown();
+  }
+}
+
+function toggleTimerPauseContinue() {
+  if (isTimerRunning) {
+    remainingMs = Math.max(0, endTimestamp - performance.now());
+    clearInterval(timerIntervalId);
+    timerIntervalId = null;
+    isTimerRunning = false;
+    isTimerPaused = true;
+    if (timerStatus) timerStatus.textContent = "PAUSED";
+    renderTimer();
+    syncTimerButtons();
+  } else if (isTimerPaused) {
+    startCountdown();
+  }
+}
+
+function resetCountdown() {
+  clearInterval(timerIntervalId);
+  timerIntervalId = null;
+  isTimerRunning = false;
+  isTimerPaused = false;
+  remainingMs = initialDurationMs;
+  setInputsDisabled(false);
+  if (timerStatus) timerStatus.textContent = "READY";
+  renderTimer();
+  syncTimerButtons();
+}
+
+function handleInputChange() {
+  if (isTimerRunning) return;
+  const inputMs = getInputDurationMs();
+  initialDurationMs = inputMs > 0 ? inputMs : DEFAULT_TIMER_MS;
+  remainingMs = initialDurationMs;
+  isTimerPaused = false;
+  if (timerStatus) timerStatus.textContent = "READY";
+  renderTimer();
+  syncTimerButtons();
+}
+
+timerHhinput?.addEventListener("input", handleInputChange);
+timerMminput?.addEventListener("input", handleInputChange);
+timerSsinput?.addEventListener("input", handleInputChange);
+
+startStopBtn?.addEventListener("click", toggleTimerStartStop);
+pauseBtn?.addEventListener("click", toggleTimerPauseContinue);
+resetBtn?.addEventListener("click", resetCountdown);
+
+renderTimer();
+syncTimerButtons();
