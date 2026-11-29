@@ -43,90 +43,142 @@ function updateTimerProgress(remainingTime, totalDuration) {
   const offset = circumference - (fraction * circumference);
   circle.style.strokeDashoffset = offset;
 }
-const timerDisplay = document.getElementById('timer-display');
-const statusDisplay = document.getElementById('status-display');
-const startStopBtn = document.getElementById('startStopBtn');
-const pauseContinueBtn = document.getElementById('pauseContinueBtn');
-const resetBtn = document.getElementById('resetBtn');
+const timeDisplay = document.getElementById("time-display");
+const statusDisplay = document.getElementById("status-display");
+const pauseContinueBtn = document.getElementById("pauseContinueBtn");
+const pauseContinueText = document.getElementById("pauseContinueText");
+const startStopBtn = document.getElementById("startStopBtn");
+const startStopText = document.getElementById("startStopText");
+const resetBtn = document.getElementById("resetBtn");
+const lapBtn = document.getElementById("lap-btn");
+const lapList = document.getElementById("lapList");
+const progressRing = document.getElementById("progress-ring");
 
-let startTime = null;
-let timerInterval = null;
+let startTime = 0;
+let elapsedTime = 0;
+let intervalId = null;
 let isRunning = false;
 let isPaused = false;
-let elapsedTime = 0;
+let lapCount = 0;
+
+const ringCircumference = 282.74;
+
+function pad(num) {
+  return String(num).padStart(2, "0");
+}
 
 function formatTime(ms) {
-const totalSeconds = Math.floor(ms / 1000);
-const minutes = Math.floor(totalSeconds / 60);
-const seconds = totalSeconds % 60;
-const milliseconds = ms % 1000;
-const hours = Math.floor(totalSeconds / 3600);
-const pad = (num, digits = 2) => String(num).padStart(digits, '0');
-timerDisplay.textContent = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}.${pad(milliseconds, 3)}`;
-}
-return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}.${pad(milliseconds, 3)}`;
-
-function updateTimer() {
-  const now = Date.now();
-  elapsedTime = now - startTime;
-  const timeDifference = totalTimeInSeconds * 1000 - elapsedTime;
-  timerDisplay.textContent = formatTime(timeDifference);
+  const totalCentiseconds = Math.floor(Math.max(0, ms) / 10);
+  const centiseconds = totalCentiseconds % 100;
+  const totalSeconds = Math.floor(totalCentiseconds / 100);
+  const seconds = totalSeconds % 60;
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  const minutes = totalMinutes % 60;
+  const hours = Math.floor(totalMinutes / 60);
+  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}.${pad(centiseconds)}`;
 }
 
+function getElapsed() {
+  if (!isRunning) return elapsedTime;
+  return elapsedTime + (performance.now() - startTime);
+}
 
-function startTimer() {
-  if (!isRunning) {
-    startTime = Date.now() - elapsedTime;
-    timerInterval = setInterval(updateTimer, 10);
-    isRunning = true;
-    isPaused = false;
-    startStopBtn.textContent = 'Stop';
-    pauseContinueBtn.style.display = 'inline-block';
-    statusDisplay.textContent = 'Running';
+function updateRing(ms) {
+  if (!progressRing) return;
+  const secondsProgress = ((ms / 1000) % 60) / 60;
+  const offset = ringCircumference * (1 - secondsProgress);
+  progressRing.style.strokeDashoffset = offset;
+}
+
+function updateUI() {
+  const current = getElapsed();
+  if (timeDisplay) timeDisplay.textContent = formatTime(current);
+  updateRing(current);
+
+  if (pauseContinueText) {
+    pauseContinueText.textContent = isPaused ? "Continue" : "Pause";
+  }
+  if (pauseContinueBtn) {
+    pauseContinueBtn.disabled = !isRunning && !isPaused;
   }
 
-isRunning = false;
-clearInterval(timerInterval);
-startStopBtn.textContent = 'Start';
-pauseContinueBtn.style.display = 'none';
-statusDisplay.textContent = 'Stopped';
-}
-
-function pauseTimer() {
-  if (isRunning && !isPaused) {
-    clearInterval(timerInterval);
-    isPaused = true;
-    pauseContinueBtn.textContent = 'Continue';
-    statusDisplay.textContent = 'Paused';
+  if (startStopText) {
+    startStopText.textContent = isRunning ? "Stop" : "Start";
   }
-}
-function continueTimer() {
-  if (isRunning && isPaused) {
-    startTime = Date.now() - elapsedTime;
-    timerInterval = setInterval(updateTimer, 10);
-    isPaused = false;
-    pauseContinueBtn.textContent = 'Pause';
-    statusDisplay.textContent = 'Running';
+
+  if (lapBtn) {
+    lapBtn.disabled = !isRunning;
   }
 }
 
-function resetTimer() {
-  clearInterval(timerInterval);
+function startStopwatch() {
+  if (isRunning) return;
+  isRunning = true;
+  isPaused = false;
+  startTime = performance.now();
+  if (statusDisplay) statusDisplay.textContent = "Running";
+  clearInterval(intervalId);
+  intervalId = setInterval(updateUI, 10);
+  updateUI();
+}
+
+function stopStopwatch() {
+  if (!isRunning) return;
+  elapsedTime += performance.now() - startTime;
   isRunning = false;
   isPaused = false;
-  elapsedTime = 0;
-  timerDisplay.textContent = formatTime(totalTimeInSeconds * 1000);
-  startStopBtn.textContent = 'Start';
-  pauseContinueBtn.style.display = 'none';
-  statusDisplay.textContent = 'Stopped';
+  clearInterval(intervalId);
+  intervalId = null;
+  if (statusDisplay) statusDisplay.textContent = "Stopped";
+  updateUI();
 }
 
-startStopBtn.addEventListener('click', startTimer);
-pauseContinueBtn.addEventListener('click', () => {
-  if (isPaused) {
-    continueTimer();
+function toggleStartStop() {
+  if (isRunning) {
+    stopStopwatch();
   } else {
-    pauseTimer();
+    startStopwatch();
   }
-});
-resetBtn.addEventListener('click', resetTimer); 
+}
+
+function togglePauseContinue() {
+  if (isRunning) {
+    elapsedTime += performance.now() - startTime;
+    isRunning = false;
+    isPaused = true;
+    clearInterval(intervalId);
+    intervalId = null;
+    if (statusDisplay) statusDisplay.textContent = "Paused";
+    updateUI();
+  } else if (isPaused) {
+    startStopwatch();
+  }
+}
+
+function resetStopwatch() {
+  clearInterval(intervalId);
+  intervalId = null;
+  startTime = 0;
+  elapsedTime = 0;
+  isRunning = false;
+  isPaused = false;
+  lapCount = 0;
+  if (lapList) lapList.innerHTML = "";
+  if (statusDisplay) statusDisplay.textContent = "Ready";
+  updateUI();
+}
+
+function recordLap() {
+  if (!isRunning || !lapList) return;
+  lapCount += 1;
+  const li = document.createElement("li");
+  li.innerHTML = `Lap ${lapCount} <span></span><span>${formatTime(getElapsed())}</span>`;
+  lapList.prepend(li);
+}
+
+startStopBtn?.addEventListener("click", toggleStartStop);
+pauseContinueBtn?.addEventListener("click", togglePauseContinue);
+resetBtn?.addEventListener("click", resetStopwatch);
+lapBtn?.addEventListener("click", recordLap);
+
+resetStopwatch();
