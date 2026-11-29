@@ -43,4 +43,90 @@ function updateTimerProgress(remainingTime, totalDuration) {
   const offset = circumference - (fraction * circumference);
   circle.style.strokeDashoffset = offset;
 }
+const timerDisplay = document.getElementById('timer-display');
+const statusDisplay = document.getElementById('status-display');
+const startStopBtn = document.getElementById('startStopBtn');
+const pauseContinueBtn = document.getElementById('pauseContinueBtn');
+const resetBtn = document.getElementById('resetBtn');
 
+let startTime = null;
+let timerInterval = null;
+let isRunning = false;
+let isPaused = false;
+let elapsedTime = 0;
+
+function formatTime(ms) {
+const totalSeconds = Math.floor(ms / 1000);
+const minutes = Math.floor(totalSeconds / 60);
+const seconds = totalSeconds % 60;
+const milliseconds = ms % 1000;
+const hours = Math.floor(totalSeconds / 3600);
+const pad = (num, digits = 2) => String(num).padStart(digits, '0');
+timerDisplay.textContent = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}.${pad(milliseconds, 3)}`;
+}
+return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}.${pad(milliseconds, 3)}`;
+
+function updateTimer() {
+  const now = Date.now();
+  elapsedTime = now - startTime;
+  const timeDifference = totalTimeInSeconds * 1000 - elapsedTime;
+  timerDisplay.textContent = formatTime(timeDifference);
+}
+
+
+function startTimer() {
+  if (!isRunning) {
+    startTime = Date.now() - elapsedTime;
+    timerInterval = setInterval(updateTimer, 10);
+    isRunning = true;
+    isPaused = false;
+    startStopBtn.textContent = 'Stop';
+    pauseContinueBtn.style.display = 'inline-block';
+    statusDisplay.textContent = 'Running';
+  }
+
+isRunning = false;
+clearInterval(timerInterval);
+startStopBtn.textContent = 'Start';
+pauseContinueBtn.style.display = 'none';
+statusDisplay.textContent = 'Stopped';
+}
+
+function pauseTimer() {
+  if (isRunning && !isPaused) {
+    clearInterval(timerInterval);
+    isPaused = true;
+    pauseContinueBtn.textContent = 'Continue';
+    statusDisplay.textContent = 'Paused';
+  }
+}
+function continueTimer() {
+  if (isRunning && isPaused) {
+    startTime = Date.now() - elapsedTime;
+    timerInterval = setInterval(updateTimer, 10);
+    isPaused = false;
+    pauseContinueBtn.textContent = 'Pause';
+    statusDisplay.textContent = 'Running';
+  }
+}
+
+function resetTimer() {
+  clearInterval(timerInterval);
+  isRunning = false;
+  isPaused = false;
+  elapsedTime = 0;
+  timerDisplay.textContent = formatTime(totalTimeInSeconds * 1000);
+  startStopBtn.textContent = 'Start';
+  pauseContinueBtn.style.display = 'none';
+  statusDisplay.textContent = 'Stopped';
+}
+
+startStopBtn.addEventListener('click', startTimer);
+pauseContinueBtn.addEventListener('click', () => {
+  if (isPaused) {
+    continueTimer();
+  } else {
+    pauseTimer();
+  }
+});
+resetBtn.addEventListener('click', resetTimer); 
